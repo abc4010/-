@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>铺装图案生成器与用料估算器</title>
+<style>
+  :root{--ink:#243129;--paper:#f6f4ee;--line:#d7d2c6;--accent:#b46b47;--green:#52735a}
+  *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.55 "Microsoft YaHei",sans-serif}
+  header{padding:18px 26px;background:#233b30;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:16px}
+  header h1{font-size:21px;margin:0;font-weight:600}header p{margin:4px 0 0;font-size:12px;opacity:.75}
+  header .tag{font-size:12px;border:1px solid #8aa796;border-radius:20px;padding:6px 12px;white-space:nowrap}
+  main{display:grid;grid-template-columns:330px minmax(560px,1fr);gap:18px;padding:18px;max-width:1500px;margin:auto}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;box-shadow:0 4px 18px #26392e0a}
+  .panel h2{margin:0 0 14px;font-size:15px;border-left:4px solid var(--accent);padding-left:8px}
+  label{display:block;font-size:12px;color:#657168;margin:12px 0 5px}
+  select,input[type=number],input[type=text]{width:100%;padding:8px 10px;border:1px solid #ccd4cd;border-radius:7px;background:#fff;color:var(--ink)}
+  input[type=range]{width:100%;accent-color:var(--green)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .swatches{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .swatches label{display:flex;align-items:center;gap:5px;margin:0;border:1px solid var(--line);border-radius:7px;padding:5px 7px;cursor:pointer}
+  input[type=color]{width:22px;height:22px;border:0;padding:0;background:none;cursor:pointer}
+  .btn{width:100%;margin-top:14px;padding:11px;border:0;border-radius:8px;background:var(--green);color:#fff;font-weight:600;cursor:pointer}
+  .btn.alt{background:#fff;color:var(--green);border:1px solid var(--green);margin-top:8px}
+  .btn:hover{filter:brightness(.95)}
+  .stats{margin-top:18px;border-top:1px dashed var(--line);padding-top:14px}
+  .stat{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dotted #e2e2dc;font-size:13px}
+  .stat b{font-variant-numeric:tabular-nums} .stat.total b{color:var(--accent);font-size:16px}
+  .note{font-size:11px;color:#7c877f;margin-top:10px;line-height:1.7}
+  .canvas-wrap{position:relative;min-height:520px;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  svg{display:block;width:100%;height:auto;min-height:520px}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#606c63;margin-top:10px}
+  .legend i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:5px;vertical-align:-2px}
+  .stamp{position:absolute;right:14px;bottom:12px;background:#ffffffd9;border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:11px;color:#617066}
+  @media(max-width:980px){main{grid-template-columns:1fr}svg{min-height:360px}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>铺装图案生成器与用料估算器</h1><p>蓬瀛湖绿地主园路微更新 · 人字纹 / 席纹 / 冰裂纹 · 单文件离线运行</p></div>
+  <div class="tag">WORKSHOP 2026 · 离线可用</div>
+</header>
+<main>
+<section class="panel">
+  <h2>01 图案与模数</h2>
+  <label>铺装纹样</label>
+  <select id="pattern">
+    <option value="herringbone">人字纹 · 主园路导向</option>
+    <option value="basket">席纹 · 活动节点</option>
+    <option value="ice">冰裂纹 · 自然式边角</option>
+  </select>
+  <div class="row">
+    <div><label>模拟宽度（m）</label><input id="width" type="number" value="3" min="1" max="30" step="0.1"></div>
+    <div><label>模拟长度（m）</label><input id="length" type="number" value="8" min="1" max="60" step="0.1"></div>
+  </div>
+  <div class="row">
+    <div><label>砖长 L（mm）</label><input id="brickL" type="number" value="230" min="60" max="600" step="10"></div>
+    <div><label>砖宽 W（mm）</label><input id="brickW" type="number" value="115" min="40" max="400" step="5"></div>
+  </div>
+  <div class="row">
+    <div><label>砖缝（mm）</label><input id="joint" type="number" value="8" min="2" max="30" step="1"></div>
+    <div><label>损耗率（%）</label><input id="waste" type="number" value="8" min="0" max="40" step="1"></div>
+  </div>
+  <label>砖缝粗细视觉强调 <span id="jointScaleText">1.0×</span></label>
+  <input id="jointScale" type="range" min="0.5" max="2" step="0.1" value="1">
+  <h2 style="margin-top:20px">02 配色方案</h2>
+  <div class="swatches">
+    <label><input type="radio" name="palette" value="warm" checked><input type="color" class="sw" data-c="warm" value="#b8785d">暖褐</label>
+    <label><input type="radio" name="palette" value="grey"><input type="color" class="sw" data-c="grey" value="#d3b6a0">浅褐</label>
+    <label><input type="radio" name="palette" value="accent"><input type="color" class="sw" data-c="accent" value="#9b6048">深褐</label>
+    <label><input type="radio" name="palette" value="jointColor"><input type="color" class="sw" data-c="jointColor" value="#e9e3d5">砖缝</label>
+  </div>
+  <button class="btn" id="reset">恢复示例参数</button>
+  <button class="btn alt" id="export">导出铺装平面 SVG</button>
+  <div class="stats" id="stats"></div>
+  <p class="note">计算口径：按有效铺装面积 ÷（砖长+缝）×（砖宽+缝）计块数；损耗=净用量×损耗率；冰裂纹为同模数等效换算，实际加工按排版图复核。本工具用于方案阶段估算，不作为结算依据。</p>
+</section>
+<section class="panel">
+  <h2>03 铺装平面预览 <span style="font-size:11px;color:#879188;font-weight:400">修改参数即时重排</span></h2>
+  <div class="canvas-wrap"><div id="canvas"></div><div class="stamp" id="stamp"></div></div>
+  <div class="legend"><span><i id="lg1"></i>主材</span><span><i id="lg2"></i>副材</span><span><i id="lg3"></i>导向/收边</span><span><i id="lg4"></i>砖缝</span></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const names={herringbone:'人字纹',basket:'席纹',ice:'冰裂纹'};
+const state={pattern:'herringbone',width:3,length:8,brickL:230,brickW:115,joint:8,waste:8,jointScale:1,pal:{warm:'#b8785d',grey:'#d3b6a0',accent:'#9b6048',jointColor:'#e9e3d5'}};
+function read(){state.pattern=$('pattern').value;['width','length','brickL','brickW','joint','waste'].forEach(k=>state[k]=Math.max(Number($(k).min||0),Number($(k).value)||0));state.jointScale=Number($('jointScale').value);}
+function shade(hex,amt){const str=String(hex||'#000000');const n=parseInt(str.slice(1),16);const f=v=>Math.max(0,Math.min(255,v+amt));return '#'+[f(n>>16),f((n>>8)&255),f(n&255)].map(v=>v.toString(16).padStart(2,'0')).join('');}
+function line(x1,y1,x2,y2,w){return `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="${state.pal.jointColor}" stroke-width="${w.toFixed(2)}" stroke-linecap="square"/>`;}
+function rect(x,y,w,h,fill){return `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(0,w).toFixed(2)}" height="${Math.max(0,h).toFixed(2)}" rx="1" fill="${fill}"/>`;}
+function patternTiles(pattern,W,H,a,b,g){
+  const out=[];
+  if(pattern==='herringbone'){
+    // 以 AA/BB 交错模块构成连续人字箭形，模块尺寸由实际砖模数推导
+    const stepX=a+g, stepY=b+g;
+    for(let row=-1;row*stepY<H+stepY;row++){
+      for(let col=-1;col*stepX<W+stepX;col++){
+        const odd=(row+col)%2===0;
+        const x=col*stepX,y=row*stepY;
+        out.push({x:x+g/2,y:y+g/2,w:stepX-g,h:stepY-g,kind:odd?'main':'grey',highlight:odd&&(col+row)%6===0});
+      }
+    }
+  }else if(pattern==='basket'){
+    const m=a+g;
+    for(let row=-1;row*m<H+m;row++)for(let col=-1;col*m<W+m;col++){
+      const pair=(row+col)%2===0,x=col*m,y=row*m,pad=g/2;
+      out.push({x:x+pad,y:y+pad,w:m-g,h:m-g,kind:pair?'main':'grey',pair,vertical:pair?(col%2===0):(row%2===0)});
+    }
+  }else{
+    // 冰裂纹：以砖宽为特征的三角面 + 细分边，模拟不规则天然石材；面积为等效换算
+    const cell=Math.max(b*2.4,g*8);const nx=Math.max(1,Math.ceil(W/cell)),ny=Math.max(1,Math.ceil(H/cell));
+    const cw=W/nx,ch=H/ny;
+    for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+      const x=i*cw,y=j*ch,flip=(i+j)%2===0;
+      const t1=flip?[[x,y],[x+cw,y],[x,y+ch]]:[[x,y],[x+cw,y],[x+cw,y+ch]];
+      const t2=flip?[[x+cw,y],[x+cw,y+ch],[x,y+ch]]:[[x,y],[x+cw,y+ch],[x,y+ch]];
+      out.push({pts:t1,kind:'main'});out.push({pts:t2,kind:'grey'});
+    }
+  }
+  return out;
+}
+function pathFrom(points){return 'M'+points.map(p=>p[0].toFixed(2)+' '+p[1].toFixed(2)).join(' L')+' Z';}
+function render(){
+  read();const S=state,P=S.pal;const sx=1000/S.width,sy=1000*S.length/S.width;const W=1000,H=sy;
+  const a=S.brickL/1000*sx,b=S.brickW/1000*sx,g=Math.max(6,S.joint/1000*sx*S.jointScale);
+  const tiles=patternTiles(S.pattern,W,H,a,b,g);
+  let body='';
+  if(S.pattern==='ice'){
+    tiles.forEach(t=>{body+=`<path d="${pathFrom(t.pts)}" fill="${shade(P[t.kind],t.kind==='main'?0:8)}" stroke="${P.jointColor}" stroke-width="${Math.max(1.6,g)}"/>`;});
+  }else if(S.pattern==='herringbone'){
+    tiles.forEach(t=>{
+      const x=t.x,y=t.y,w=t.w,h=t.h;
+      const fill=shade(P[t.kind],t.highlight?16:0);
+      body+=rect(x,y,w,h,fill);
+      const diag=t.kind==='main'?`<path d="M${x.toFixed(2)} ${y.toFixed(2)} L${(x+w).toFixed(2)} ${(y+h).toFixed(2)}" stroke="${P.jointColor}" stroke-width="${Math.max(1,g*.62)}" opacity=".72"/>`:`<path d="M${(x+w).toFixed(2)} ${y.toFixed(2)} L${x.toFixed(2)} ${(y+h).toFixed(2)}" stroke="${P.jointColor}" stroke-width="${Math.max(1,g*.62)}" opacity=".72"/>`;
+      body+=diag;
+    });
+  }else{
+    tiles.forEach(t=>{
+      const x=t.x,y=t.y,w=t.w,h=t.h,pad=g/2,fill=shade(P[t.kind],0);
+      body+=rect(x+pad,y+pad,w-g,h-g,fill);
+      if(t.pair){
+        const a1=t.vertical?[x+w/2,y+pad,x+w/2,y+h-pad]:[x+pad,y+h/2,x+w-pad,y+h/2];
+        body+=line(a1[0],a1[1],a1[2],a1[3],Math.max(1,g*.7));
+      }else{body+=line(x+w/2,y+pad,x+w/2,y+h-pad,Math.max(1,g*.7));}
+    });
+  }
+  // 边界与比例标注：50mm 收边带、路径方向箭头
+  body+=`<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#33453b" stroke-width="5"/>`;
+  body+=`<rect x="${g}" y="${g}" width="${W-2*g}" height="${H-2*g}" fill="none" stroke="${shade(P.accent,-20)}" stroke-width="${Math.max(2,g*.9)}" opacity=".65"/>`;
+  if(S.pattern==='herringbone'&&H>180){const ay=H*.5;body+=`<path d="M${W*.08} ${ay} L${W*.92} ${ay} M${W*.84} ${ay-14} L${W*.92} ${ay} L${W*.84} ${ay+14}" stroke="#fff" stroke-width="5" fill="none" opacity=".8"/>`;}
+  const dimY=H+58;
+  let svg=`<svg viewBox="-40 -40 ${W+80} ${H+130}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${names[S.pattern]}铺装平面">`;
+  svg+=`<rect x="-40" y="-40" width="${W+80}" height="${H+130}" fill="#fff"/>`;
+  svg+=body;
+  svg+=`<line x1="0" y1="${dimY}" x2="${W}" y2="${dimY}" stroke="#4f5e54" stroke-width="2"/><line x1="0" y1="${dimY-8}" x2="0" y2="${dimY+8}" stroke="#4f5e54" stroke-width="2"/><line x1="${W}" y1="${dimY-8}" x2="${W}" y2="${dimY+8}" stroke="#4f5e54" stroke-width="2"/>`;
+  svg+=`<text x="${W/2}" y="${dimY-10}" text-anchor="middle" font-size="24" fill="#415248">${S.length.toFixed(1)} m</text>`;
+  svg+=`<text x="${W/2}" y="${H+102}" text-anchor="middle" font-size="20" fill="#718076">铺装宽度 ${S.width.toFixed(1)} m · 比例 1:1 示意（数字模型）</text>`;
+  svg+='</svg>';
+  $('canvas').innerHTML=svg;
+  $('stamp').textContent=`${names[S.pattern]}｜${S.brickL}×${S.brickW}mm｜缝${S.joint}mm`;
+  ['warm','grey','accent','jointColor'].forEach((k,i)=>{const el=$('lg'+i);if(el)el.style.background=P[k];});
+  const area=S.width*S.length,cell=(S.brickL+S.joint)*(S.brickW+S.joint)/1e6;
+  const net=Math.ceil(area/cell),waste=Math.ceil(net*S.waste/100),total=net+waste;
+  $('stats').innerHTML=`
+    <div class="stat"><span>铺装面积</span><b>${area.toFixed(2)} ㎡</b></div>
+    <div class="stat"><span>单砖模数（含缝）</span><b>${S.brickL}×${S.brickW} / 缝${S.joint} mm</b></div>
+    <div class="stat"><span>净用量</span><b>${net.toLocaleString()} 块</b></div>
+    <div class="stat"><span>损耗量（${S.waste}%）</span><b>${waste.toLocaleString()} 块</b></div>
+    <div class="stat total"><span>计划采购量</span><b>${total.toLocaleString()} 块</b></div>
+    <div class="stat"><span>折算面积（含损耗）</span><b>${(total*S.brickL*S.brickW/1e6).toFixed(2)} ㎡</b></div>`;
+  return svg;
+}
+['pattern','width','length','brickL','brickW','joint','waste','jointScale'].forEach(id=>$(id).addEventListener('input',render));
+document.querySelectorAll('.sw').forEach(el=>el.addEventListener('input',()=>{state.pal[el.dataset.c]=el.value;document.querySelector(`input[name="palette"][value="${el.dataset.c}"]`).checked=true;render();}));
+$('reset').onclick=()=>{$('pattern').value='herringbone';$('width').value=3;$('length').value=8;$('brickL').value=230;$('brickW').value=115;$('joint').value=8;$('waste').value=8;$('jointScale').value=1;state.pal={warm:'#b8785d',grey:'#d3b6a0',accent:'#9b6048',jointColor:'#e9e3d5'};document.querySelectorAll('.sw').forEach(el=>el.value=state.pal[el.dataset.c]);render();};
+$('export').onclick=()=>{const blob=new Blob([render()],{type:'image/svg+xml;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`铺装平面_${names[state.pattern]}_${state.width}m×${state.length}m.svg`;a.click();URL.revokeObjectURL(a.href);};
+render();
+</script>
+</body>
+</html>
